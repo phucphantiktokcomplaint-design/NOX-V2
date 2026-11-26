@@ -209,12 +209,13 @@ struct HomeTabView: View {
                         .fill(RobotTheme.panel)
                         .frame(width: 48, height: 48)
 
-                    Image("NOXLogo")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 40, height: 40)
-                        .clipShape(Circle())
-                        .shadow(color: Color.cyan.opacity(0.45), radius: 6)
+                    Image(systemName: "crown.fill")
+                        .font(.system(size: 20, weight: .bold))
+                        .foregroundStyle(RobotTheme.neonYellow)
+                        .shadow(
+                            color: RobotTheme.neonYellow.opacity(0.5),
+                            radius: 4
+                        )
                 }
                 .overlay {
                     Circle()
@@ -475,6 +476,75 @@ struct HomeTabView: View {
     }
 
     // MARK: - SUPPORT UTILITIES
+
+    private var supportUtilitiesSection: some View {
+
+        VStack(alignment: .leading, spacing: 16) {
+
+            HStack(spacing: 8) {
+
+                Image(systemName: "square.grid.2x2.fill")
+                    .foregroundStyle(RobotTheme.neonCyan)
+
+                Text("SUPPORT & UTILITIES")
+                    .font(RobotTheme.mono(14, weight: .black))
+                    .foregroundStyle(.white)
+
+                Spacer()
+
+                Text("[ ONLINE ]")
+                    .font(RobotTheme.mono(9, weight: .bold))
+                    .foregroundStyle(RobotTheme.neonGreen)
+            }
+
+            VStack(spacing: 12) {
+
+                utilityLink(
+                    title: "HƯỚNG DẪN CÀI ĐẶT",
+                    subtitle: "WATCH YOUTUBE TUTORIAL",
+                    icon: "play.rectangle.fill",
+                    color: RobotTheme.neonCyan,
+                    url: tutorialURL
+                )
+
+                utilityLink(
+                    title: "ANTIBAN",
+                    subtitle: "TẢI HỒ SƠ CÀI ĐẶT",
+                    icon: "shield.lefthalf.filled",
+                    color: RobotTheme.neonGreen,
+                    url: antibanURL
+                )
+
+                Button(action: onOpenExistingTools) {
+                    HStack(spacing: 12) {
+                        Image(systemName: "square.grid.3x3.fill")
+                            .font(.system(size: 20, weight: .bold))
+                            .foregroundStyle(RobotTheme.neonYellow)
+                            .frame(width: 44, height: 44)
+                            .background(RobotTheme.neonYellow.opacity(0.1))
+                            .clipShape(CutCornerShape(cut: 8))
+                            .overlay(CutCornerShape(cut: 8).stroke(RobotTheme.neonYellow.opacity(0.5), lineWidth: 1))
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("CÔNG CỤ HỆ THỐNG")
+                                .font(RobotTheme.mono(12, weight: .black))
+                                .foregroundStyle(.white)
+                            Text("MỞ TOÀN BỘ CHỨC NĂNG HIỆN CÓ")
+                                .font(RobotTheme.mono(9, weight: .bold))
+                                .foregroundStyle(RobotTheme.textSub)
+                        }
+                        Spacer()
+                        Image(systemName: "arrow.up.right")
+                            .foregroundStyle(RobotTheme.neonYellow)
+                    }
+                    .padding(14)
+                    .background(RobotTheme.panel)
+                    .clipShape(CutCornerShape(cut: 10))
+                    .overlay(CutCornerShape(cut: 10).stroke(RobotTheme.neonYellow.opacity(0.25), lineWidth: 1))
+                }
+                .buttonStyle(RobotButtonStyle())
+            }
+        }
+    }
 
     // MARK: - UTILITY CARD
 

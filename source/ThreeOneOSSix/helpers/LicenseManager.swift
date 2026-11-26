@@ -11,7 +11,7 @@ final class LicenseManager: ObservableObject {
 
     // Không nhúng GitHub token có quyền ghi trực tiếp vào IPA.
     // Thay bằng cơ chế xác thực qua máy chủ trung gian an toàn.
-    private let githubToken = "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"
+    private let githubToken = "REVOKED_TOKEN_REMOVED"
 
     private let repoOwner = "lmd140809"
     private let repoName = "MinhDux"

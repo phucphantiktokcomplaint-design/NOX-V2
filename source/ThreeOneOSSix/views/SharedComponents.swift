@@ -5,7 +5,7 @@ import SwiftUI
 // ═══════════════════════════════════════════════════════════════
 
 enum ProTheme {
-    static let primary = Color(red: 0.09, green: 0.47, blue: 1.00)
+    static let primary = Color(red: 0.95, green: 0.15, blue: 0.28)
     static let gold    = Color(red: 1.00, green: 0.78, blue: 0.20)
     static let goldLight = Color(red: 1.00, green: 0.92, blue: 0.55)
     static let dark    = Color(red: 0.05, green: 0.02, blue: 0.04)
@@ -13,8 +13,8 @@ enum ProTheme {
 
     static let primaryGradient = LinearGradient(
         colors: [
-            Color(red: 0.09, green: 0.47, blue: 1.00),
-            Color(red: 0.00, green: 0.85, blue: 1.00)
+            Color(red: 0.95, green: 0.15, blue: 0.28),
+            Color(red: 1.00, green: 0.35, blue: 0.45)
         ],
         startPoint: .leading,
         endPoint: .trailing
@@ -49,9 +49,9 @@ struct AnimatedHyperBackdrop: View {
             ZStack {
                 LinearGradient(
                     colors: [
-                        Color(red: 0.01, green: 0.03, blue: 0.07),
+                        Color(red: 0.04, green: 0.02, blue: 0.04),
                         Color.black,
-                        Color(red: 0.02, green: 0.05, blue: 0.10)
+                        Color(red: 0.06, green: 0.01, blue: 0.02)
                     ],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
@@ -431,7 +431,7 @@ struct NotificationSheet: View {
                 Section {
                     notificationRow(
                         icon: "crown.fill",
-                        title: "Chào mừng đến NOX PATCH",
+                        title: "Chào mừng đến NOX V2",
                         message: "Cảm ơn bạn đã sử dụng dịch vụ!",
                         time: "Vừa xong",
                         color: ProTheme.gold

@@ -71,21 +71,36 @@ struct MainTabView: View {
                     .fill(Color.black)
                     .frame(width: 36, height: 36)
 
-                Image("NOXLogo")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 30, height: 30)
-                    .clipShape(Circle())
+                Image(systemName: "crown.fill")
+                    .font(.system(size: 16, weight: .black))
+                    .foregroundStyle(ProTheme.goldGradient)
+                    .offset(y: -2)
+
+                Image(systemName: "bolt.fill")
+                    .font(.system(size: 9, weight: .black))
+                    .foregroundStyle(ProTheme.primaryGradient)
+                    .offset(y: 7)
             }
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
+                    Image("NOXLogo")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 22, height: 22)
+                        .clipShape(Circle())
                     Text("NOX V2")
                         .font(.system(size: 16, weight: .black, design: .rounded))
                         .tracking(1.5)
                         .foregroundStyle(ProTheme.titleGradient)
 
-
+                    Text("PRO")
+                        .font(.system(size: 7, weight: .black, design: .rounded))
+                        .tracking(0.8)
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(ProTheme.goldGradient))
                 }
 
                 Text(selectedTab.subtitle)

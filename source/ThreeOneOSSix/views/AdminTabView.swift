@@ -109,7 +109,7 @@ struct AdminTabView: View {
                     licenseStatusCard
                     adminOptions
                     zaloCard
-                    zaloGroupCard
+                    groupZaloCard
                     footerSection
 
                     Spacer().frame(height: 30)
@@ -167,16 +167,15 @@ struct AdminTabView: View {
                             .scaledToFill()
 
                     case .failure, .empty:
-                        Image("NOXLogo")
+                        Image(systemName: "person.fill")
                             .resizable()
                             .scaledToFit()
-                            .padding(5)
+                            .padding(20)
+                            .foregroundStyle(AdminRobotTheme.yellow)
 
                     @unknown default:
-                        Image("NOXLogo")
-                            .resizable()
-                            .scaledToFit()
-                            .padding(5)
+                        Image(systemName: "person.fill")
+                            .foregroundStyle(AdminRobotTheme.yellow)
                     }
                 }
                 .frame(width: 84, height: 84)
@@ -186,6 +185,14 @@ struct AdminTabView: View {
                         .stroke(AdminRobotTheme.yellow, lineWidth: 2)
                 }
             }
+
+            Image("NOXLogo")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 64, height: 64)
+                .clipShape(Circle())
+                .overlay(Circle().stroke(AdminRobotTheme.cyan, lineWidth: 1.5))
+                .shadow(color: AdminRobotTheme.cyan.opacity(0.35), radius: 8)
 
             Text("ADMIN FELIX PHAN")
                 .font(AdminRobotTheme.mono(18, weight: .black))
@@ -480,49 +487,6 @@ struct AdminTabView: View {
         .buttonStyle(RobotButtonStyle())
     }
 
-
-
-    private var zaloGroupCard: some View {
-        Button {
-            if let url = URL(string: "https://zalo.me/g/cp5gadye2bc4vjwfpg18") {
-                openURL(url)
-            }
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "person.3.fill")
-                    .font(.system(size: 20, weight: .bold))
-                    .foregroundStyle(AdminRobotTheme.cyan)
-                    .frame(width: 44, height: 44)
-                    .background(AdminRobotTheme.cyan.opacity(0.1))
-                    .clipShape(CutCornerShape(cut: 8))
-                    .overlay {
-                        CutCornerShape(cut: 8)
-                            .stroke(AdminRobotTheme.cyan.opacity(0.5), lineWidth: 1)
-                    }
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("THAM GIA GROUP ZALO")
-                        .font(AdminRobotTheme.mono(11, weight: .black))
-                        .foregroundStyle(.white)
-                    Text("CỘNG ĐỒNG NOX")
-                        .font(AdminRobotTheme.mono(10, weight: .bold))
-                        .foregroundStyle(AdminRobotTheme.subText)
-                }
-                Spacer()
-                Image(systemName: "arrow.up.right")
-                    .foregroundStyle(AdminRobotTheme.cyan)
-            }
-            .padding(13)
-            .background(AdminRobotTheme.panel)
-            .clipShape(CutCornerShape(cut: 12))
-            .overlay {
-                CutCornerShape(cut: 12)
-                    .stroke(AdminRobotTheme.cyan.opacity(0.3), lineWidth: 1)
-            }
-        }
-        .buttonStyle(RobotButtonStyle())
-    }
-
     // MARK: ANNOUNCEMENT
 
     private func announcementCard(_ a: Announcement) -> some View {
@@ -583,6 +547,39 @@ struct AdminTabView: View {
 
             Spacer()
         }
+    }
+
+    private var groupZaloCard: some View {
+        Button {
+            if let url = URL(string: "https://zalo.me/g/cp5gadye2bc4vjwfpg18") {
+                openURL(url)
+            }
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "person.3.fill")
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundStyle(AdminRobotTheme.cyan)
+                    .frame(width: 44, height: 44)
+                    .background(AdminRobotTheme.cyan.opacity(0.1))
+                    .clipShape(CutCornerShape(cut: 8))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("THAM GIA GROUP ZALO")
+                        .font(AdminRobotTheme.mono(11, weight: .black))
+                        .foregroundStyle(.white)
+                    Text("Nhóm hỗ trợ NOX")
+                        .font(AdminRobotTheme.mono(10, weight: .bold))
+                        .foregroundStyle(AdminRobotTheme.subText)
+                }
+                Spacer()
+                Image(systemName: "arrow.up.right")
+                    .foregroundStyle(AdminRobotTheme.cyan)
+            }
+            .padding(13)
+            .background(AdminRobotTheme.panel)
+            .clipShape(CutCornerShape(cut: 12))
+            .overlay { CutCornerShape(cut: 12).stroke(AdminRobotTheme.cyan.opacity(0.3), lineWidth: 1) }
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: FOOTER

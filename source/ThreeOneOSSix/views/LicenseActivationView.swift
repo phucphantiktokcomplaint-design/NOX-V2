@@ -130,14 +130,26 @@ struct LicenseActivationView: View {
                     )
                     .frame(width: 66, height: 66)
 
-                Image("NOXLogo")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 58, height: 58)
-                    .clipShape(Circle())
-                    .shadow(color: ProTheme.primary.opacity(0.8), radius: 8)
+                Image(systemName: "crown.fill")
+                    .font(.system(size: 28, weight: .black))
+                    .foregroundStyle(ProTheme.goldGradient)
+                    .offset(y: -5)
+                    .shadow(color: ProTheme.gold.opacity(0.8), radius: 6)
+
+                Image(systemName: "bolt.fill")
+                    .font(.system(size: 16, weight: .black))
+                    .foregroundStyle(ProTheme.primaryGradient)
+                    .offset(y: 11)
+                    .shadow(color: ProTheme.primary.opacity(0.8), radius: 4)
             }
             .scaleEffect(appeared ? 1 : 0.7)
+
+            Image("NOXLogo")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 92, height: 92)
+                .clipShape(RoundedRectangle(cornerRadius: 18))
+                .shadow(color: Color.cyan.opacity(0.35), radius: 12)
 
             HStack(spacing: 8) {
                 Text("NOX PATCH")
@@ -147,7 +159,7 @@ struct LicenseActivationView: View {
                     .shadow(color: ProTheme.gold.opacity(0.35), radius: 10)
 
                 ZStack {
-                    Text("")
+                    Text("PRO")
                         .font(.system(size: 9, weight: .black, design: .rounded))
                         .tracking(1)
                         .foregroundStyle(.black)
