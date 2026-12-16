@@ -15,8 +15,10 @@ struct ThreeOneOSSixApp: App {
     @State private var showAttribution = false
     @State private var updateOffer: AppUpdateChecker.Offer?
     @State private var configImportError: String?
+    @State private var didFinishSplash = false
+    @State private var didStartLaunchCheck = false
+    @State private var splashProgress = 0.0
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init() {
         // Seed the UI language before the first view body runs. `@AppStorage`
@@ -87,7 +89,9 @@ struct ThreeOneOSSixApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-                if licenseManager.isActive {
+                if !didFinishSplash {
+                    NOXSplashView(progress: $splashProgress)
+                } else if licenseManager.isActive {
                     ContentView()
                 } else {
                     LicenseActivationView()
@@ -117,21 +121,114 @@ struct ThreeOneOSSixApp: App {
                 )
             }
             .onAppear {
-                licenseManager.beginLaunchSession()
+                guard !didStartLaunchCheck else { return }
+                didStartLaunchCheck = true
                 checkForUpdate()
+                let launchStartedAt = Date()
+                Task { @MainActor in
+                    withAnimation(.easeInOut(duration: 0.35)) {
+                        splashProgress = 0.12
+                    }
+                    await licenseManager.beginLaunchSession()
+                    withAnimation(.easeInOut(duration: 0.55)) {
+                        splashProgress = 1
+                    }
+                    let minimumSplashDuration: TimeInterval = 5
+                    let remainingDuration = minimumSplashDuration - Date().timeIntervalSince(launchStartedAt)
+                    if remainingDuration > 0 {
+                        try? await Task.sleep(nanoseconds: UInt64(remainingDuration * 1_000_000_000))
+                    }
+                    withAnimation(.easeInOut(duration: 0.35)) {
+                        didFinishSplash = true
+                    }
+                }
             }
             .onChange(of: licenseManager.isActive) { isActive in
                 // Defer privileged/system setup until the KEY is verified.
                 if isActive { appState.detectSupport() }
             }
             .onChange(of: scenePhase) { phase in
+                if phase != .active {
+                    InfoMusicPlayer.shared.setEnabled(false)
+                }
                 guard phase == .active, licenseManager.isActive else { return }
                 appState.detectSupport()
             }
             .onOpenURL { url in
+                guard url.scheme?.caseInsensitiveCompare("nox") != .orderedSame else { return }
                 patchDraftCoordinator.presentImport(url)
             }
-            .preferredColorScheme(.dark)
+            .preferredColorScheme(.light)
+        }
+    }
+}
+
+private struct NOXSplashView: View {
+    @Binding var progress: Double
+    @EnvironmentObject private var licenseManager: LicenseManager
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isGlowing = false
+
+    var body: some View {
+        ZStack {
+            NOXBackgroundView()
+            VStack(spacing: 22) {
+                AppLogo(size: 112)
+                    .scaleEffect(isGlowing ? 1.035 : 0.985)
+                    .shadow(
+                        color: AppTheme.accent.opacity(isGlowing ? 0.38 : 0.20),
+                        radius: isGlowing ? 28 : 16,
+                        y: 6
+                    )
+                VStack(spacing: 5) {
+                    Text("NOX ERIK")
+                        .font(.system(size: 42, weight: .black, design: .rounded))
+                        .tracking(7)
+                        .foregroundStyle(Color.primary)
+                }
+                VStack(spacing: 9) {
+                    GeometryReader { proxy in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(AppTheme.accent.opacity(0.12))
+                            Capsule()
+                                .fill(
+                                    LinearGradient(
+                                        colors: [AppTheme.accent.opacity(0.7), AppTheme.accent, Color(red: 0.72, green: 0.36, blue: 0.98)],
+                                        startPoint: .leading,
+                                        endPoint: .trailing
+                                    )
+                                )
+                                .frame(width: max(8, proxy.size.width * progress))
+                        }
+                    }
+                    .frame(width: 230, height: 9)
+                    .animation(.easeInOut(duration: 0.55), value: progress)
+                    HStack {
+                        Text(licenseManager.isBusy ? "VERIFYING LICENSE" : "INITIALIZING NOX ERIK")
+                            .tracking(1.4)
+                        Spacer()
+                        Text("\(Int(progress * 100))%")
+                            .monospacedDigit()
+                    }
+                    .font(.system(size: 9, weight: .bold, design: .rounded))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 230)
+                }
+                .padding(.top, 10)
+            }
+            .padding(34)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 30, style: .continuous)
+                    .stroke(.white.opacity(0.85), lineWidth: 1)
+            }
+            .shadow(color: .black.opacity(0.08), radius: 28, y: 14)
+        }
+        .onAppear {
+            guard !reduceMotion else { return }
+            withAnimation(.easeInOut(duration: 1.5).repeatForever(autoreverses: true)) {
+                isGlowing = true
+            }
         }
     }
 }

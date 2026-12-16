@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleDisplayName</key><string>NOX</string>
+<key>CFBundleIdentifier</key><string>com.phucphan.nox</string>
+<key>CFBundleName</key><string>nox</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>1.0</string><key>CFBundleVersion</key><string>1</string>
+<key>UILaunchScreen</key><dict/><key>UIApplicationSceneManifest</key><dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>
+<key>LSApplicationQueriesSchemes</key><array><string>freefireth</string><string>zalo</string></array>
+<key>NOX_LICENSE_SERVER_URL</key><string>https://YOUR-NETLIFY-SITE.netlify.app</string>
+<key>NOX_MOCKAPI_URL</key><string>https://6a1e0052bcc4f20d5ca543e1.mockapi.io/api/v1/key</string>
+<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>NOX</string><key>CFBundleURLSchemes</key><array><string>NOX</string></array></dict></array>
+</dict></plist>

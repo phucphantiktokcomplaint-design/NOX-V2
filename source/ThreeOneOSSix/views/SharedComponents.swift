@@ -431,7 +431,7 @@ struct NotificationSheet: View {
                 Section {
                     notificationRow(
                         icon: "crown.fill",
-                        title: "Chào mừng đến NOX V2",
+                        title: "Chào mừng đến NOX ERIK",
                         message: "Cảm ơn bạn đã sử dụng dịch vụ!",
                         time: "Vừa xong",
                         color: ProTheme.gold
@@ -451,7 +451,10 @@ struct NotificationSheet: View {
                         color: .green
                     )
                 }
+                .listRowBackground(Color.clear)
             }
+            .scrollContentBackground(.hidden)
+            .background(NOXBackgroundView())
             .navigationTitle("Thông báo")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -460,7 +463,7 @@ struct NotificationSheet: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(.light)
     }
 
     private func notificationRow(icon: String, title: String, message: String, time: String, color: Color) -> some View {
@@ -474,18 +477,20 @@ struct NotificationSheet: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
                     .font(.system(size: 13, weight: .black, design: .rounded))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Color.primary)
 
                 Text(message)
                     .font(.system(size: 11, weight: .medium, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.65))
+                    .foregroundStyle(.secondary)
 
                 Text(time)
                     .font(.system(size: 9, weight: .semibold, design: .rounded))
-                    .foregroundStyle(color.opacity(0.8))
+                    .foregroundStyle(color)
             }
         }
-        .padding(.vertical, 4)
+        .padding(12)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(.white.opacity(0.85), lineWidth: 1))
     }
 }
 

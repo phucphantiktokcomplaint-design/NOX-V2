@@ -1,0 +1,17 @@
+NOX source review – 26 Nov 2026
+
+Changes made:
+- Xcode PRODUCT_NAME set to NOX.
+- PRODUCT_BUNDLE_IDENTIFIER set to com.phucphan.nox in project build settings.
+- Info.plist CFBundleIdentifier synchronized to com.phucphan.nox.
+
+Validation:
+- ZIP integrity checked.
+- Info.plist validated with plutil.
+- Localization alignment script passed (zh-Hans/en/vi/ko, 1579 keys each).
+- Sandbox static guardrails passed.
+- Migration test script could not run in this Linux environment: CryptoKit module unavailable.
+- Policy test script could not run in this Linux environment: PlistBuddy unavailable.
+- Xcode build not run (Xcode/macOS unavailable).
+
+No license/key bypass or patch/exploit functionality was modified.

@@ -1,15 +1,9 @@
 import SwiftUI
 
 enum AppTheme {
-    static let accent = Color(
-        uiColor: UIColor { traits in
-            traits.userInterfaceStyle == .dark
-                ? UIColor(red: 1.00, green: 0.64, blue: 0.42, alpha: 1.00)
-                : UIColor(red: 0.85, green: 0.42, blue: 0.20, alpha: 1.00)
-        }
-    )
-    static let pageBackground = Color(uiColor: .systemBackground)
-    static let consoleBackground = Color(uiColor: .secondarySystemBackground)
+    static let accent = Color(red: 0.49, green: 0.20, blue: 0.86)
+    static let pageBackground = Color(red: 0.97, green: 0.96, blue: 1.0)
+    static let consoleBackground = Color.white.opacity(0.78)
     static let pageInset: CGFloat = 16
     static let rowIconSize: CGFloat = 17
     static let rowIconFrame: CGFloat = 28
@@ -22,6 +16,27 @@ enum AppTheme {
     static let contentCardCornerRadius: CGFloat = 20
     static let contentCardInset: CGFloat = 16
     static let contentCardPadding: CGFloat = 16
+}
+
+struct NOXBackgroundView: View {
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack {
+                AppTheme.pageBackground
+                if let background = UIImage(named: "NOXERIKWordmark") {
+                    Image(uiImage: background)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: min(proxy.size.width * 0.92, 520))
+                        .opacity(0.09)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .allowsHitTesting(false)
+                }
+                Color.white.opacity(0.58)
+            }
+            .ignoresSafeArea()
+        }
+    }
 }
 
 struct AppCardBorder: View {
@@ -104,22 +119,33 @@ struct AppLogo: View {
 
     var body: some View {
         Group {
-            if let icon = UIImage(named: "AppIcon60x60")
-                ?? Bundle.main.path(forResource: "AppIcon60x60@2x", ofType: "png").flatMap(UIImage.init(contentsOfFile:))
-                ?? UIImage(named: "AppIcon") {
-                Image(uiImage: icon)
+            if let avatar = UIImage(named: "NOXERIKRound") {
+                Image(uiImage: avatar)
                     .resizable()
-                    .scaledToFill()
+                    .scaledToFit()
             } else {
-                Image(systemName: "slider.horizontal.3")
-                    .font(.title2.weight(.semibold))
+                ZStack {
+                    RoundedRectangle(cornerRadius: size * 0.22, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [AppTheme.accent, Color(red: 0.20, green: 0.08, blue: 0.43)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                    VStack(spacing: 1) {
+                        Text("N")
+                            .font(.system(size: size * 0.54, weight: .black, design: .rounded))
+                        Text("NOXERIK")
+                            .font(.system(size: size * 0.115, weight: .black, design: .rounded))
+                            .tracking(size * 0.025)
+                    }
                     .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(AppTheme.accent)
+                }
             }
         }
         .frame(width: size, height: size)
-        .clipShape(RoundedRectangle(cornerRadius: size * 0.22, style: .continuous))
+        .clipShape(Circle())
         .accessibilityHidden(true)
     }
 }

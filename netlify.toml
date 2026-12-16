@@ -1,0 +1,10 @@
+[functions]
+  directory = "netlify/functions"
+[[redirects]]
+  from = "/api/v1/status"
+  to = "/.netlify/functions/status"
+  status = 200
+[[redirects]]
+  from = "/api/admin/maintenance"
+  to = "/.netlify/functions/admin-maintenance"
+  status = 200

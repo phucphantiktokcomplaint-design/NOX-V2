@@ -45,9 +45,9 @@
 - 改动后必跑 `bash Tests/run_policy_tests.sh`（含键集对齐、格式符校验、策略测试）。
 - 上传前必跑 Release 构建：
   ```bash
-  xcodebuild -project ThreeOneOSSix.xcodeproj -scheme 3106 -configuration Release \
+  xcodebuild -project ThreeOneOSSix.xcodeproj -scheme NOX -configuration Release \
     -sdk iphoneos CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
-    CODE_SIGN_IDENTITY="" -derivedDataPath /tmp/3106-dd build
+    CODE_SIGN_IDENTITY="" -derivedDataPath /tmp/nox-dd build
   ```
 - **`swiftc` 测试通过不等于 Xcode 构建通过。** 新增的 `.swift` 文件必须同时登记到 `project.pbxproj` 的四处（`PBXBuildFile`、`PBXFileReference`、所在 group 的 children、`PBXSourcesBuildPhase.files`），其中 `files` 列表要放 `PBXBuildFile` 的 ID，不是 `PBXFileReference` 的 ID。漏登记只会在 app 编译时暴露。
 

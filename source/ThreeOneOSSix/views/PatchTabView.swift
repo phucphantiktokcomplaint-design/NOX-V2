@@ -19,14 +19,13 @@ enum GameTarget: String, CaseIterable, Identifiable {
         case .freeFireVN: return ["freefirevn://", "freefire://"]
         }
     }
-    var imageURL: String { "https://cdn.upanhlaylink.com/i/Hpep960N.png" }
     var accentColor: Color {
         self == .freeFireTH
             ? Color(red: 0.0, green: 0.9, blue: 1.0)
             : Color(red: 1.0, green: 0.2, blue: 0.4)
     }
     var subtitle: String {
-        self == .freeFireTH ? "GLOBAL_SERVER // TH" : "VIETNAM_SERVER // VN"
+        self == .freeFireTH ? "GLOBAL_SEVER // TH" : "VIETNAM_SERVER // VN"
     }
 }
 
@@ -41,6 +40,18 @@ enum PatchCategory: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
     var displayName: String { rawValue.uppercased() }
+    func displayName(for game: GameTarget) -> String {
+        guard game == .freeFireTH else { return displayName }
+        switch self {
+        case .aimBot, .nheTam:
+            return "NHẸ TÂM"
+        case .other:
+            return "SENSI ĐỊNH VỊ"
+        default:
+            return displayName
+        }
+    }
+
     var icon: String {
         switch self {
         case .aimBody: return "figure.walk.motion"
@@ -71,16 +82,28 @@ enum PatchCategory: String, CaseIterable, Identifiable {
         case .other: return "OTHER PATCH FILES"
         }
     }
+
+    func detail(for game: GameTarget) -> String {
+        guard game == .freeFireTH else { return detail }
+        switch self {
+        case .aimBot, .nheTam:
+            return "NHẸ TÂM"
+        case .other:
+            return "NHẸ TÂM + ĐỊNH VỊ MODULE"
+        default:
+            return detail
+        }
+    }
 }
 
 private enum RobotTheme {
-    static let bg = Color(red: 0.02, green: 0.03, blue: 0.04)
-    static let panel = Color(red: 0.05, green: 0.07, blue: 0.09)
-    static let border = Color(red: 0.0, green: 0.9, blue: 1.0).opacity(0.25)
-    static let neonCyan = Color(red: 0.0, green: 0.9, blue: 1.0)
-    static let neonRed = Color(red: 1.0, green: 0.2, blue: 0.4)
-    static let neonGreen = Color(red: 0.2, green: 1.0, blue: 0.4)
-    static let textSub = Color(red: 0.0, green: 0.9, blue: 1.0).opacity(0.6)
+    static let bg = Color.clear
+    static let panel = Color.white.opacity(0.84)
+    static let border = Color(red: 0.42, green: 0.24, blue: 0.72).opacity(0.13)
+    static let neonCyan = Color(red: 0.49, green: 0.20, blue: 0.86)
+    static let neonRed = Color(red: 0.84, green: 0.30, blue: 0.35)
+    static let neonGreen = Color(red: 0.16, green: 0.58, blue: 0.38)
+    static let textSub = Color.secondary
     static func mono(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
         .system(size: size, weight: weight, design: .monospaced)
     }
@@ -120,12 +143,11 @@ struct PatchTabView: View {
     @State private var selectedCategory: PatchCategory?
     @State private var busy = false
     @State private var appliedIDs = Set<UUID>()
-    @State private var status = StatusMessage(text: "SYS.INIT // READY", kind: .info)
-    @State private var showCleaner = false
+    @State private var status = StatusMessage(text: "READY", kind: .info)
     @State private var showFiles = false
     @State private var showLogs = false
     @State private var showDisableAllAlert = false
-    @State private var logs = ["SYS.INIT // PATCH ENGINE READY"]
+    @State private var logs = ["PATCH ENGINE READY"]
 
     private var accent: Color { selectedGame?.accentColor ?? RobotTheme.neonCyan }
 
@@ -178,8 +200,7 @@ struct PatchTabView: View {
                 bottomActionBar
             }
         }
-        .preferredColorScheme(.dark)
-        .sheet(isPresented: $showCleaner) { CleanerView() }
+        .preferredColorScheme(.light)
         .sheet(isPresented: $showLogs) { logsSheet }
         .sheet(isPresented: $showFiles) { filesSheet }
         .alert("KHÔI PHỤC TẤT CẢ PATCH?", isPresented: $showDisableAllAlert) {
@@ -206,27 +227,16 @@ struct PatchTabView: View {
         HStack {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
-                    if let game = selectedGame {
-                        AsyncImage(url: URL(string: game.imageURL)) { phase in
-                            if let image = phase.image {
-                                image.resizable().scaledToFill()
-                            } else {
-                                Color.clear
-                            }
-                        }
-                        .frame(width: 24, height: 24)
-                        .clipShape(Circle())
-                        .overlay(Circle().stroke(accent, lineWidth: 1))
-                    } else {
-                        Image(systemName: "cpu").foregroundStyle(accent)
-                    }
-                    Text("PATCH CONTROL // AI")
+                    AppLogo(size: 28)
+                    Text("NOX ERIK")
                         .font(RobotTheme.mono(16, weight: .black))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Color.primary)
                 }
-                Text("SYS.ONLINE :: \(selectedGame?.subtitle ?? "SELECT MODULE")")
-                    .font(RobotTheme.mono(10, weight: .bold))
-                    .foregroundStyle(RobotTheme.textSub)
+                if let game = selectedGame {
+                    Text(game.subtitle)
+                        .font(RobotTheme.mono(10, weight: .bold))
+                        .foregroundStyle(RobotTheme.textSub)
+                }
             }
             Spacer()
             HStack(spacing: 6) {
@@ -238,8 +248,8 @@ struct PatchTabView: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
             .background(RobotTheme.panel)
-            .clipShape(CutCornerShape(cut: 6))
-            .overlay(CutCornerShape(cut: 6).stroke(RobotTheme.border, lineWidth: 1))
+            .clipShape(Capsule())
+            .overlay(Capsule().stroke(RobotTheme.border, lineWidth: 1))
         }
     }
 
@@ -273,9 +283,9 @@ struct PatchTabView: View {
                     Button { launchGame(game) } label: {
                         HStack(spacing: 8) {
                             Image(systemName: "play.circle.fill").font(.system(size: 20, weight: .bold))
-                            Text("MỞ \(game.rawValue.uppercased())").font(RobotTheme.mono(13, weight: .black))
+                            Text("OPEN FREE FIRE").font(RobotTheme.mono(13, weight: .black))
                         }
-                        .foregroundStyle(RobotTheme.bg)
+                        .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
                         .frame(height: 50)
                         .background(accent)
@@ -300,7 +310,6 @@ struct PatchTabView: View {
             .padding(.horizontal, 12)
 
             HStack(spacing: 10) {
-                toolButton("CLEAN", icon: "trash", color: RobotTheme.neonRed) { showCleaner = true }
                 toolButton("FILES", icon: "folder", color: RobotTheme.neonCyan) { showFiles = true }
                 toolButton("LOGS", icon: "bell", color: .yellow) { showLogs = true }
             }
@@ -322,21 +331,23 @@ struct PatchTabView: View {
         .frame(maxWidth: .infinity)
         .frame(height: 50)
         .background(RobotTheme.panel)
-        .clipShape(CutCornerShape(cut: 10))
-        .overlay(CutCornerShape(cut: 10).stroke(RobotTheme.border, lineWidth: 1))
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(RobotTheme.border, lineWidth: 1))
+        .shadow(color: .black.opacity(0.045), radius: 14, y: 6)
     }
 
     private func toolButton(_ title: String, icon: String, color: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 6) {
                 Image(systemName: icon).foregroundStyle(color)
-                Text(title).font(RobotTheme.mono(10, weight: .bold)).foregroundStyle(.white)
+                Text(title).font(RobotTheme.mono(10, weight: .bold)).foregroundStyle(Color.primary)
             }
             .frame(maxWidth: .infinity)
             .frame(height: 40)
             .background(RobotTheme.panel)
-            .clipShape(CutCornerShape(cut: 8))
-            .overlay(CutCornerShape(cut: 8).stroke(color.opacity(0.3), lineWidth: 1))
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(color.opacity(0.24), lineWidth: 1))
+            .shadow(color: .black.opacity(0.035), radius: 10, y: 4)
         }
         .buttonStyle(RobotButtonStyle())
     }
@@ -363,19 +374,15 @@ struct PatchTabView: View {
     private func gameCard(_ game: GameTarget) -> some View {
         let count = patchStore.items.filter { $0.project?.allBundleIdentifiers.contains(game.bundleID) == true }.count
         return HStack(spacing: 16) {
-            AsyncImage(url: URL(string: game.imageURL)) { phase in
-                if let image = phase.image {
-                    image.resizable().scaledToFill()
-                } else {
-                    Image(systemName: "gamecontroller.fill").foregroundStyle(game.accentColor)
-                }
-            }
+            Image("NOXERIKRound")
+                .resizable()
+                .scaledToFit()
             .frame(width: 68, height: 68)
-            .clipShape(CutCornerShape(cut: 12))
-            .overlay(CutCornerShape(cut: 12).stroke(game.accentColor, lineWidth: 2))
+            .clipShape(Circle())
+            .overlay(Circle().stroke(game.accentColor.opacity(0.7), lineWidth: 1.5))
 
             VStack(alignment: .leading, spacing: 6) {
-                Text(game.rawValue.uppercased()).font(RobotTheme.mono(17, weight: .black)).foregroundStyle(.white)
+                Text(game.rawValue.uppercased()).font(RobotTheme.mono(17, weight: .black)).foregroundStyle(Color.primary)
                 Text(game.bundleID).font(RobotTheme.mono(10)).foregroundStyle(RobotTheme.textSub)
                 Text("\(count) PATCH PACKAGES")
                     .font(RobotTheme.mono(9, weight: .bold))
@@ -387,8 +394,9 @@ struct PatchTabView: View {
         .padding(16)
         .frame(minHeight: 100)
         .background(RobotTheme.panel)
-        .clipShape(CutCornerShape(cut: 14))
-        .overlay(CutCornerShape(cut: 14).stroke(game.accentColor.opacity(0.35), lineWidth: 1))
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(game.accentColor.opacity(0.22), lineWidth: 1))
+        .shadow(color: game.accentColor.opacity(0.08), radius: 16, y: 7)
     }
 
     // MARK: CATEGORY SELECTION
@@ -401,7 +409,7 @@ struct PatchTabView: View {
                         withAnimation(.snappy) { selectedCategory = category }
                         haptic(.success)
                     } label: {
-                        categoryCard(category)
+                        categoryCard(category, game: game)
                     }
                     .buttonStyle(RobotButtonStyle())
                 }
@@ -417,7 +425,7 @@ struct PatchTabView: View {
         return PatchCategory.allCases.filter { available.contains($0) }
     }
 
-    private func categoryCard(_ category: PatchCategory) -> some View {
+    private func categoryCard(_ category: PatchCategory, game: GameTarget) -> some View {
         let items = gameItems.filter { self.category(for: $0) == category }
         let isActive = items.contains { appliedIDs.contains($0.id) }
         return VStack(alignment: .leading, spacing: 14) {
@@ -427,8 +435,8 @@ struct PatchTabView: View {
                 if isActive { Circle().fill(RobotTheme.neonGreen).frame(width: 9, height: 9) }
             }
             VStack(alignment: .leading, spacing: 5) {
-                Text(category.displayName).font(RobotTheme.mono(14, weight: .black)).foregroundStyle(.white)
-                Text(category.detail).font(RobotTheme.mono(9)).foregroundStyle(RobotTheme.textSub).lineLimit(1)
+                Text(category.displayName(for: game)).font(RobotTheme.mono(14, weight: .black)).foregroundStyle(Color.primary)
+                Text(category.detail(for: game)).font(RobotTheme.mono(9)).foregroundStyle(RobotTheme.textSub).lineLimit(1)
             }
             HStack {
                 Text("\(items.count) PATCHES").font(RobotTheme.mono(10, weight: .bold)).foregroundStyle(category.color)
@@ -439,8 +447,9 @@ struct PatchTabView: View {
         .padding(15)
         .frame(minHeight: 135)
         .background(isActive ? category.color.opacity(0.08) : RobotTheme.panel)
-        .clipShape(CutCornerShape(cut: 12))
-        .overlay(CutCornerShape(cut: 12).stroke(category.color.opacity(isActive ? 0.7 : 0.3), lineWidth: isActive ? 2 : 1))
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(category.color.opacity(isActive ? 0.55 : 0.20), lineWidth: isActive ? 1.5 : 1))
+        .shadow(color: category.color.opacity(isActive ? 0.12 : 0.045), radius: 14, y: 6)
     }
 
     // MARK: PATCH LIST
@@ -477,7 +486,7 @@ struct PatchTabView: View {
     private func patchCard(_ item: PatchLibraryItem) -> some View {
         let category = self.category(for: item)
         let isApplied = appliedIDs.contains(item.id)
-        let title = item.project?.name ?? item.packageURL.lastPathComponent
+        let title = patchDisplayName(item, game: selectedGame ?? .freeFireTH)
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Circle().fill(isApplied ? RobotTheme.neonGreen : RobotTheme.textSub).frame(width: 9, height: 9)
@@ -496,13 +505,9 @@ struct PatchTabView: View {
             }
             Text(title)
                 .font(RobotTheme.mono(11, weight: .bold))
-                .foregroundStyle(.white)
+                .foregroundStyle(Color.primary)
                 .lineLimit(2)
                 .minimumScaleFactor(0.8)
-            Text(item.packageURL.lastPathComponent)
-                .font(RobotTheme.mono(8))
-                .foregroundStyle(RobotTheme.textSub)
-                .lineLimit(2)
             if busy {
                 ProgressView().tint(category.color).scaleEffect(0.75).frame(height: 10)
             } else {
@@ -514,8 +519,9 @@ struct PatchTabView: View {
         .padding(13)
         .frame(maxWidth: .infinity, minHeight: 125, alignment: .leading)
         .background(isApplied ? category.color.opacity(0.08) : RobotTheme.panel)
-        .clipShape(CutCornerShape(cut: 10))
-        .overlay(CutCornerShape(cut: 10).stroke(isApplied ? category.color.opacity(0.7) : RobotTheme.border, lineWidth: isApplied ? 2 : 1))
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(isApplied ? category.color.opacity(0.55) : RobotTheme.border, lineWidth: isApplied ? 1.5 : 1))
+        .shadow(color: category.color.opacity(isApplied ? 0.12 : 0.035), radius: 12, y: 5)
     }
 
     // MARK: NAVIGATION
@@ -539,7 +545,12 @@ struct PatchTabView: View {
             .buttonStyle(RobotButtonStyle())
             VStack(alignment: .leading, spacing: 2) {
                 if let game { Text(game.rawValue.uppercased()).font(RobotTheme.mono(9, weight: .bold)).foregroundStyle(RobotTheme.textSub) }
-                Text(category?.displayName ?? "MODULES").font(RobotTheme.mono(15, weight: .black)).foregroundStyle(.white)
+                Text(category.map { value in
+                    if let game { return value.displayName(for: game) }
+                    return value.displayName
+                } ?? "MODULES")
+                    .font(RobotTheme.mono(15, weight: .black))
+                    .foregroundStyle(Color.primary)
             }
             Spacer()
             Text("[ ONLINE ]").font(RobotTheme.mono(9, weight: .bold)).foregroundStyle(RobotTheme.neonGreen)
@@ -549,7 +560,7 @@ struct PatchTabView: View {
     private func moduleHeader(_ title: String, icon: String) -> some View {
         HStack(spacing: 8) {
             Image(systemName: icon).foregroundStyle(accent)
-            Text(title).font(RobotTheme.mono(14, weight: .black)).foregroundStyle(.white)
+            Text(title).font(RobotTheme.mono(14, weight: .black)).foregroundStyle(Color.primary)
             Spacer()
             Text("[ ONLINE ]").font(RobotTheme.mono(9, weight: .bold)).foregroundStyle(RobotTheme.neonGreen)
         }
@@ -566,6 +577,41 @@ struct PatchTabView: View {
         return .other
     }
 
+    private func brandedPatchName(_ name: String) -> String {
+        name.replacingOccurrences(
+            of: "(?i)minh\\s*duc",
+            with: "Phuc Phan",
+            options: .regularExpression
+        )
+    }
+
+    private func isNheTamDinhViPatch(_ item: PatchLibraryItem) -> Bool {
+        let name = item.project?.name ?? item.packageURL.deletingPathExtension().lastPathComponent
+        return name.localizedCaseInsensitiveContains("OGIOS File (24)")
+    }
+
+    private func patchDisplayName(_ item: PatchLibraryItem, game: GameTarget) -> String {
+        let category = self.category(for: item)
+        if game == .freeFireTH {
+            switch category {
+            case .aimBot, .nheTam:
+                return "NHẸ TÂM"
+            case .other where isNheTamDinhViPatch(item):
+                return "Sensi Định Vị"
+            default:
+                break
+            }
+        }
+        return brandedPatchName(item.project?.name ?? item.packageURL.deletingPathExtension().lastPathComponent)
+    }
+
+    private func filesDisplayName(_ item: PatchLibraryItem, game: GameTarget) -> String {
+        if game == .freeFireTH && isNheTamDinhViPatch(item) {
+            return "Nhẹ Tâm Định Vị"
+        }
+        return patchDisplayName(item, game: game)
+    }
+
     private func setPatchApplied(_ enabled: Bool, item: PatchLibraryItem) {
         guard !busy else { return }
         guard let project = item.project else {
@@ -573,7 +619,8 @@ struct PatchTabView: View {
             return
         }
         busy = true
-        setStatus(enabled ? "APPLYING: \(project.name)" : "RESTORING: \(project.name)", .info)
+        let statusName = patchStatusName(project.name)
+        setStatus(enabled ? "APPLYING: \(statusName)" : "RESTORING: \(statusName)", .info)
 
         DispatchQueue.global(qos: .userInitiated).async {
             do {
@@ -584,8 +631,8 @@ struct PatchTabView: View {
                 }
                 DispatchQueue.main.async {
                     busy = false
-                    setStatus(enabled ? "PATCH APPLIED: \(project.name)" : "PATCH RESTORED: \(project.name)", .success)
-                    logs.insert("\(enabled ? "APPLY" : "RESTORE") // \(project.name)", at: 0)
+                    setStatus(enabled ? "PATCH APPLIED: \(statusName)" : "PATCH RESTORED: \(statusName)", .success)
+                    logs.insert("\(enabled ? "APPLY" : "RESTORE") // \(statusName)", at: 0)
                     syncAppliedStates()
                     haptic(.success)
                 }
@@ -594,12 +641,21 @@ struct PatchTabView: View {
                 DispatchQueue.main.async {
                     busy = false
                     setStatus("PATCH ERROR: \(detail)", .error)
-                    logs.insert("ERROR // \(project.name): \(detail)", at: 0)
+                    logs.insert("ERROR // \(statusName): \(detail)", at: 0)
                     syncAppliedStates()
                     haptic(.error)
                 }
             }
         }
+    }
+
+    private func patchStatusName(_ name: String) -> String {
+        let withoutLegacyAuthor = name.replacingOccurrences(
+            of: "(?i)\\s*minh\\s*duc\\b",
+            with: "",
+            options: .regularExpression
+        )
+        return "\(withoutLegacyAuthor) + PHUC PHAN"
     }
 
     private func syncAppliedStates() {
@@ -679,7 +735,7 @@ struct PatchTabView: View {
                 }
             }
             .navigationTitle("SYSTEM LOGS")
-            .preferredColorScheme(.dark)
+            .preferredColorScheme(.light)
         }
     }
 
@@ -688,17 +744,17 @@ struct PatchTabView: View {
             List {
                 Section("FREE FIRE TH") {
                     ForEach(patchStore.items.filter { $0.project?.allBundleIdentifiers.contains(GameTarget.freeFireTH.bundleID) == true }) { item in
-                        Text(item.project?.name ?? item.packageURL.lastPathComponent).font(RobotTheme.mono(11))
+                        Text(filesDisplayName(item, game: .freeFireTH)).font(RobotTheme.mono(11))
                     }
                 }
                 Section("FREE FIRE VN") {
                     ForEach(patchStore.items.filter { $0.project?.allBundleIdentifiers.contains(GameTarget.freeFireVN.bundleID) == true }) { item in
-                        Text(item.project?.name ?? item.packageURL.lastPathComponent).font(RobotTheme.mono(11))
+                        Text(patchDisplayName(item, game: .freeFireVN)).font(RobotTheme.mono(11))
                     }
                 }
             }
             .navigationTitle("PATCH LIBRARY")
-            .preferredColorScheme(.dark)
+            .preferredColorScheme(.light)
         }
     }
 }
@@ -707,17 +763,7 @@ struct PatchTabView: View {
 struct CutCornerShape: Shape {
     var cut: CGFloat
     func path(in rect: CGRect) -> Path {
-        var path = Path()
-        path.move(to: CGPoint(x: rect.minX + cut, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.maxX - cut, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + cut))
-        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - cut))
-        path.addLine(to: CGPoint(x: rect.maxX - cut, y: rect.maxY))
-        path.addLine(to: CGPoint(x: rect.minX + cut, y: rect.maxY))
-        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY - cut))
-        path.addLine(to: CGPoint(x: rect.minX, y: rect.minY + cut))
-        path.closeSubpath()
-        return path
+        RoundedRectangle(cornerRadius: max(14, cut * 1.6), style: .continuous).path(in: rect)
     }
 }
 

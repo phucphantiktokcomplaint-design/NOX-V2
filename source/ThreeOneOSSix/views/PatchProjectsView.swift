@@ -92,20 +92,12 @@ struct PatchProjectsView: View {
                     withAnimation(.easeInOut(duration: 0.2)) { selectedGame = game }
                 } label: {
                     HStack(spacing: 14) {
-                        AsyncImage(url: URL(string: game.imageURL)) { phase in
-                            if let image = phase.image {
-                                image.resizable().scaledToFill()
-                            } else {
-                                Image(systemName: "gamecontroller.fill")
-                                    .font(.system(size: 28, weight: .bold))
-                                    .foregroundStyle(game.accentColor)
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                    .background(panel)
-                            }
-                        }
+                        Image("NOXERIKRound")
+                            .resizable()
+                            .scaledToFit()
                         .frame(width: 66, height: 66)
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
-                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(game.accentColor, lineWidth: 2))
+                        .clipShape(Circle())
+                        .overlay(Circle().stroke(game.accentColor.opacity(0.7), lineWidth: 1.5))
 
                         VStack(alignment: .leading, spacing: 5) {
                             Text(game.rawValue.uppercased())
@@ -181,11 +173,7 @@ struct PatchProjectsView: View {
                             .clipShape(RoundedRectangle(cornerRadius: 8))
 
                         VStack(alignment: .leading, spacing: 5) {
-                            Text(item.packageURL.lastPathComponent)
-                                .font(.system(size: 11, weight: .bold, design: .monospaced))
-                                .foregroundStyle(.white)
-                                .lineLimit(2)
-                            Text(item.project?.name ?? (item.isLocked ? "GÓI ĐÃ KHÓA" : "PATCH PACKAGE"))
+                            Text(brandedPatchName(item.project?.name ?? (item.isLocked ? "GÓI ĐÃ KHÓA" : "PATCH PACKAGE")))
                                 .font(.system(size: 9, weight: .medium, design: .monospaced))
                                 .foregroundStyle(item.isLocked ? .yellow : accent.opacity(0.8))
                         }
@@ -227,5 +215,13 @@ struct PatchProjectsView: View {
             Spacer()
             Circle().fill(green).frame(width: 8, height: 8)
         }
+    }
+
+    private func brandedPatchName(_ name: String) -> String {
+        name.replacingOccurrences(
+            of: "(?i)minh\\s*duc",
+            with: "Phuc Phan",
+            options: .regularExpression
+        )
     }
 }

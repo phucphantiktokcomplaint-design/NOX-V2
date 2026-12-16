@@ -161,7 +161,7 @@
 
 | 任务 | 命令 |
 | --- | --- |
-| 无签名构建 | `xcodebuild -project ThreeOneOSSix.xcodeproj -scheme 3106 -configuration Release -sdk iphoneos CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build` |
+| 无签名构建 | `xcodebuild -project ThreeOneOSSix.xcodeproj -scheme NOX -configuration Release -sdk iphoneos CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build` |
 | 策略测试 | `bash Tests/run_policy_tests.sh` |
 | 产物目录 | `dist/`，当前文件名 `3106-3.2.8-unsigned.ipa`，校验值以 `dist/SHA256SUMS.txt` 为准 |
 

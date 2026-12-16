@@ -1,4 +1,3 @@
-
 import Combine
 import Foundation
 import Security
@@ -6,47 +5,22 @@ import UIKit
 
 @MainActor
 final class LicenseManager: ObservableObject {
-
-    // MARK: - Cấu hình
-
-    // Không nhúng GitHub token có quyền ghi trực tiếp vào IPA.
-    // Thay bằng cơ chế xác thực qua máy chủ trung gian an toàn.
-    private let githubToken = "REVOKED_TOKEN_REMOVED"
-
-    private let repoOwner = "lmd140809"
-    private let repoName = "MinhDux"
-    private let filePath = "keys.json"
-
-    private var apiURL: URL {
-        URL(string: "https://api.github.com/repos/\(repoOwner)/\(repoName)/contents/\(filePath)")!
-    }
-
-    private static let offlineGraceDays = 3
-    private static let checkInterval: TimeInterval = 60
-    private static let maxBindAttempts = 3
-
-    // MARK: - State
+    private let endpoint = URL(string: "https://6a1e0052bcc4f20d5ca543e1.mockapi.io/api/v1/key")!
+    private let keychain = Keychain(service: "com.phucphan.nox.activation")
+    private let keyAccount = "license-key"
+    private var activeLicenseKey: String?
+    private var checkTask: Task<Void, Never>?
+    private var foregroundObserver: NSObjectProtocol?
+    private var lastAttemptAt: Date?
 
     @Published private(set) var expirationDate: Date?
     @Published private(set) var isActive = false
     @Published private(set) var isBusy = false
     @Published private(set) var message: String?
-    @Published private(set) var contactOwner: String? = "0964943392"
+    @Published private(set) var announcement: Announcement?
+    @Published private(set) var isUnderMaintenance = false
     @Published var rememberKey = true
     @Published var forceLogout = false
-    @Published var announcement: Announcement?
-
-    private let keychain = Keychain(service: "com.minhduc.admin.activation")
-    private let keyAccount = "license-key"
-    private let lastCheckAccount = "license-last-check"
-
-    private var lastAttemptAt: Date?
-    private var checkTask: Task<Void, Never>?
-    private var foregroundObserver: NSObjectProtocol?
-
-    init() {
-        isActive = hasRememberedKey
-    }
 
     var hasRememberedKey: Bool {
         !(keychain.string(keyAccount) ?? "").isEmpty
@@ -56,37 +30,174 @@ final class LicenseManager: ObservableObject {
         keychain.string(keyAccount)
     }
 
-    func refresh() {
-        isActive = hasRememberedKey
+    func beginLaunchSession() async {
+        guard let savedKey = keychain.string(keyAccount), !savedKey.isEmpty else {
+            isActive = false
+            message = "Nhập key để xác minh trực tuyến."
+            return
+        }
+
+        isBusy = true
+        message = "Đang xác minh key đã lưu trực tuyến…"
+        defer { isBusy = false }
+        await verify(key: savedKey, saveKey: false)
     }
 
-    // MARK: - Lifecycle
+    func activate(key: String) {
+        let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, !isBusy else { return }
 
-    func beginLaunchSession() {
-        isActive = hasRememberedKey
-
-        message = isActive
-            ? "Sẵn sàng sử dụng"
-            : "Cần nhập key — vui lòng nhập access key"
-
-        if isActive {
-            startPeriodicCheck()
+        if let lastAttemptAt, Date().timeIntervalSince(lastAttemptAt) < 1 {
+            message = "Vui lòng chờ một chút rồi thử lại."
+            return
         }
+
+        lastAttemptAt = Date()
+        isBusy = true
+        message = "Đang xác minh key với máy chủ…"
+        Task {
+            defer { isBusy = false }
+            await verify(key: trimmed, saveKey: true)
+        }
+    }
+
+    func deactivate() {
+        stopPeriodicCheck()
+        keychain.delete(keyAccount)
+        activeLicenseKey = nil
+        expirationDate = nil
+        announcement = nil
+        isUnderMaintenance = false
+        isActive = false
+        forceLogout = false
+        message = "Đã xoá key khỏi thiết bị."
+    }
+
+    private func verify(key: String, saveKey: Bool) async {
+        do {
+            var records = try await fetchRecords()
+
+            if maintenanceIsEnabled(in: records) {
+                isUnderMaintenance = true
+                isActive = false
+                message = "Ứng dụng NOX đang được bảo trì. Hãy đợi chút nhé!"
+                return
+            }
+            isUnderMaintenance = false
+
+            guard let index = records.firstIndex(where: {
+                string($0["key"])?.caseInsensitiveCompare(key) == .orderedSame
+            }) else {
+                reject("key không tồn tại.")
+                return
+            }
+
+            let record = records[index]
+            guard let recordID = string(record["id"]), !recordID.isEmpty else {
+                throw LicenseAPIError.invalidResponse("Bản ghi thiếu ID để cập nhật.")
+            }
+
+            let status = (string(record["status"]) ?? "").lowercased()
+            let revokedAt = string(record["revokedAt"])
+            guard status != "revoked", revokedAt == nil || revokedAt?.isEmpty == true else {
+                reject("key này đã bị thu hồi. Vui lòng liên hệ hỗ trợ.")
+                return
+            }
+
+            if let expiry = try expiration(for: record), expiry <= Date() {
+                expirationDate = expiry
+                reject(" key đã hết hạn.")
+                return
+            }
+
+            let deviceID = DeviceID.current
+            let boundDeviceID = string(record["deviceId"])
+            if let boundDeviceID, !boundDeviceID.isEmpty, boundDeviceID != deviceID {
+                reject(" key đã được kích hoạt trên thiết bị khác.")
+                return
+            }
+
+            if boundDeviceID == nil || boundDeviceID?.isEmpty == true {
+                message = "Đang kích hoạt key trên thiết bị này…"
+                let activatedAt = Date()
+                var updatedRecord = record
+                updatedRecord["deviceId"] = deviceID
+                updatedRecord["activatedAt"] = Self.isoFormatter.string(from: activatedAt)
+                updatedRecord["status"] = "active"
+                if let duration = number(record["durationSeconds"]), duration > 0 {
+                    updatedRecord["expiresAt"] = Self.isoFormatter.string(
+                        from: activatedAt.addingTimeInterval(duration)
+                    )
+                } else {
+                    updatedRecord["expiresAt"] = NSNull()
+                }
+                try await updateRecord(updatedRecord, id: recordID)
+                records[index] = updatedRecord
+            } else {
+                guard boundDeviceID == deviceID else {
+                    reject(" key đã được kích hoạt trên thiết bị khác.")
+                    return
+                }
+            }
+
+            let validRecord = records[index]
+            if let expiry = try expiration(for: validRecord), expiry <= Date() {
+                expirationDate = expiry
+                reject("key đã hết hạn.")
+                return
+            }
+
+            if saveKey {
+                if rememberKey {
+                    if !keychain.save(key, account: keyAccount) {
+                        log("license: keychain could not persist the verified license key")
+                        isActive = false
+                        message = "key đã được gắn với thiết bị này nhưng không lưu được key. Tắt tùy chọn ghi nhớ rồi xác minh lại."
+                        return
+                    }
+                } else {
+                    keychain.delete(keyAccount)
+                }
+            }
+            activeLicenseKey = key
+            expirationDate = try expiration(for: validRecord)
+            announcement = nil
+            isUnderMaintenance = false
+            isActive = true
+            forceLogout = false
+            message = expirationDate.map {
+                "Kích hoạt thành công — hết hạn \(Self.displayFormatter.string(from: $0))."
+            } ?? "Kích hoạt key thành công."
+            startPeriodicCheck()
+        } catch {
+            isActive = false
+            let detail = (error as? LicenseAPIError)?.localizedDescription ?? error.localizedDescription
+            message = "Không thể xác minh key trực tuyến: \(detail)"
+            log("license: MockAPI verification failed — \(detail)")
+        }
+    }
+
+    private func reject(_ reason: String) {
+        isActive = false
+        forceLogout = true
+        message = reason
+        stopPeriodicCheck()
+    }
+
+    private func refreshFromServer() async {
+        guard let key = activeLicenseKey else { return }
+        await verify(key: key, saveKey: false)
     }
 
     private func startPeriodicCheck() {
         stopPeriodicCheck()
-
         checkTask = Task { [weak self] in
             while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 60_000_000_000)
+                guard !Task.isCancelled else { return }
                 await self?.refreshFromServer()
-
-                try? await Task.sleep(
-                    nanoseconds: UInt64(Self.checkInterval * 1_000_000_000)
-                )
             }
         }
-
         foregroundObserver = NotificationCenter.default.addObserver(
             forName: UIApplication.willEnterForegroundNotification,
             object: nil,
@@ -101,421 +212,150 @@ final class LicenseManager: ObservableObject {
     private func stopPeriodicCheck() {
         checkTask?.cancel()
         checkTask = nil
-
-        if let observer = foregroundObserver {
-            NotificationCenter.default.removeObserver(observer)
-        }
-
-        foregroundObserver = nil
-    }
-
-    // MARK: - Kích hoạt (1 key = 1 máy)
-
-    func activate(key: String) {
-        let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
-
-        guard !trimmed.isEmpty, !isBusy else {
-            return
-        }
-
-        if let last = lastAttemptAt,
-           Date().timeIntervalSince(last) < 1 {
-            message = "Vui lòng chờ một chút rồi thử lại"
-            return
-        }
-
-        lastAttemptAt = Date()
-        isBusy = true
-        message = "Đang kiểm tra key…"
-
-        Task {
-            await verifyAndLockKey(trimmed)
+        if let foregroundObserver {
+            NotificationCenter.default.removeObserver(foregroundObserver)
+            self.foregroundObserver = nil
         }
     }
 
-    private func verifyAndLockKey(_ key: String) async {
-        defer {
-            isBusy = false
-        }
-
-        let deviceID = DeviceID.current
-
-        do {
-            for _ in 1...Self.maxBindAttempts {
-                let (response, sha) = try await fetchKeysWithSha()
-
-                guard let idx = response.keys.firstIndex(where: {
-                    $0.key.caseInsensitiveCompare(key) == .orderedSame
-                }) else {
-                    message = "Key không tồn tại trên server"
-                    return
-                }
-
-                let matched = response.keys[idx]
-
-                if let expiration = matched.expiresAt,
-                   !expiration.isEmpty,
-                   Self.isExpired(expiration) {
-                    expirationDate = Self.parseDate(expiration)
-                    message = "Key đã hết hạn"
-                    return
-                }
-
-                // Đã gắn máy
-                if let bound = matched.deviceID, !bound.isEmpty {
-                    guard bound == deviceID else {
-                        message = "Key này đã gắn với thiết bị khác. Liên hệ \(contactOwner ?? "admin") để chuyển máy."
-                        return
-                    }
-
-                    finishActivation(
-                        key: key,
-                        matched: matched,
-                        announcement: response.announcement
-                    )
-
-                    return
-                }
-
-                // Chưa gắn máy → khóa vào thiết bị hiện tại
-                message = "Đang kích hoạt thiết bị…"
-
-                var updated = response.keys
-
-                updated[idx] = LicenseKey(
-                    key: matched.key,
-                    deviceID: deviceID,
-                    expiresAt: matched.expiresAt,
-                    note: matched.note
-                )
-
-                let newData = KeyResponse(
-                    version: response.version,
-                    updatedAt: ISO8601DateFormatter().string(from: Date()),
-                    keys: updated,
-                    announcement: response.announcement
-                )
-
-                do {
-                    try await updateKeysOnGitHub(newData, sha: sha)
-
-                    // Dùng KEY đã cập nhật deviceID sau khi ghi thành công
-                    finishActivation(
-                        key: key,
-                        matched: updated[idx],
-                        announcement: response.announcement
-                    )
-
-                    return
-
-                } catch let error as LicenseError where error.isConflict {
-                    // Có người ghi trước → tải lại và kiểm tra lại
-                    continue
-                }
-            }
-
-            message = "Server đang bận, vui lòng thử lại"
-
-        } catch {
-            message = (error as? LicenseError)?.message
-                ?? "Lỗi: \(error.localizedDescription)"
-        }
-    }
-
-    private func finishActivation(
-        key: String,
-        matched: LicenseKey,
-        announcement: Announcement?
-    ) {
-        if rememberKey {
-            keychain.save(key, account: keyAccount)
-        }
-
-        keychain.save(
-            ISO8601DateFormatter().string(from: Date()),
-            account: lastCheckAccount
-        )
-
-        self.announcement = announcement
-        expirationDate = matched.expiresAt.flatMap(Self.parseDate)
-
-        isActive = true
-        forceLogout = false
-
-        message = expirationDate.map {
-            "Kích hoạt thành công — hết hạn \(Self.formatted($0))"
-        } ?? "Kích hoạt thành công"
-
-        startPeriodicCheck()
-    }
-
-    // MARK: - Kiểm tra định kỳ
-
-    private func refreshFromServer() async {
-        guard let saved = keychain.string(keyAccount) else {
-            return
-        }
-
-        do {
-            let (response, _) = try await fetchKeysWithSha()
-
-            guard let matched = response.keys.first(where: {
-                $0.key.caseInsensitiveCompare(saved) == .orderedSame
-            }) else {
-                forceLogoutNow(reason: "Key đã bị thu hồi")
-                return
-            }
-
-            if let expiration = matched.expiresAt,
-               !expiration.isEmpty,
-               Self.isExpired(expiration) {
-                forceLogoutNow(reason: "Key đã hết hạn")
-                return
-            }
-
-            guard let bound = matched.deviceID, !bound.isEmpty else {
-                forceLogoutNow(reason: "Key đã được đặt lại, vui lòng kích hoạt lại")
-                return
-            }
-
-            guard bound == DeviceID.current else {
-                forceLogoutNow(reason: "Key đã kích hoạt trên máy khác")
-                return
-            }
-
-            keychain.save(
-                ISO8601DateFormatter().string(from: Date()),
-                account: lastCheckAccount
-            )
-
-            expirationDate = matched.expiresAt.flatMap(Self.parseDate)
-            announcement = response.announcement
-            message = "Sẵn sàng sử dụng"
-
-        } catch {
-            enforceOfflineGrace()
-        }
-    }
-
-    private func enforceOfflineGrace() {
-        guard let saved = keychain.string(lastCheckAccount),
-              let last = ISO8601DateFormatter().date(from: saved) else {
-            return
-        }
-
-        if Date().timeIntervalSince(last) / 86_400
-            > Double(Self.offlineGraceDays) {
-            forceLogoutNow(reason: "Cần kết nối mạng để xác thực lại key")
-        }
-    }
-
-    private func forceLogoutNow(reason: String) {
-        stopPeriodicCheck()
-
-        keychain.delete(keyAccount)
-        keychain.delete(lastCheckAccount)
-
-        isActive = false
-        message = reason
-        forceLogout = true
-    }
-
-    func deactivate() {
-        stopPeriodicCheck()
-
-        keychain.delete(keyAccount)
-        keychain.delete(lastCheckAccount)
-
-        isActive = false
-        expirationDate = nil
-        forceLogout = false
-        announcement = nil
-        message = "Đã xoá kích hoạt"
-    }
-
-    // MARK: - GitHub API
-
-    private func authorized(
-        _ url: URL,
-        method: String = "GET"
-    ) -> URLRequest {
-        var request = URLRequest(url: url)
-
-        request.httpMethod = method
-        request.timeoutInterval = 15
+    private func fetchRecords() async throws -> [[String: Any]] {
+        var request = URLRequest(url: endpoint)
+        request.httpMethod = "GET"
+        request.timeoutInterval = 18
         request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response)
 
-        request.setValue(
-            "Bearer \(githubToken)",
-            forHTTPHeaderField: "Authorization"
-        )
-
-        request.setValue(
-            "application/vnd.github+json",
-            forHTTPHeaderField: "Accept"
-        )
-
-        request.setValue(
-            "2022-11-28",
-            forHTTPHeaderField: "X-GitHub-Api-Version"
-        )
-
-        return request
+        let json = try JSONSerialization.jsonObject(with: data)
+        if let records = json as? [[String: Any]] {
+            return records
+        }
+        if let record = json as? [String: Any] {
+            return [record]
+        }
+        throw LicenseAPIError.invalidResponse("Máy chủ trả về JSON không đúng định dạng.")
     }
 
-    private func fetchKeysWithSha() async throws -> (KeyResponse, String) {
-        let (data, response) = try await URLSession.shared.data(
-            for: authorized(apiURL)
-        )
-
-        guard let http = response as? HTTPURLResponse,
-              (200..<300).contains(http.statusCode) else {
-            throw LicenseError(message: "Không kết nối được server")
+    private func updateRecord(_ record: [String: Any], id: String) async throws {
+        guard let url = URL(string: endpoint.absoluteString + "/" + id.addingPercentEncoding(
+            withAllowedCharacters: .urlPathAllowed
+        )!) else {
+            throw LicenseAPIError.invalidResponse("ID key không hợp lệ.")
         }
-
-        struct GitHubFile: Decodable {
-            let content: String
-            let sha: String
-        }
-
-        let file = try JSONDecoder().decode(
-            GitHubFile.self,
-            from: data
-        )
-
-        guard let decoded = Data(
-            base64Encoded: file.content.replacingOccurrences(
-                of: "\n",
-                with: ""
-            )
-        ) else {
-            throw LicenseError(message: "Lỗi giải mã file")
-        }
-
-        return (
-            try JSONDecoder().decode(KeyResponse.self, from: decoded),
-            file.sha
-        )
-    }
-
-    private func updateKeysOnGitHub(
-        _ newData: KeyResponse,
-        sha: String
-    ) async throws {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-
-        var request = authorized(apiURL, method: "PUT")
-
-        request.setValue(
-            "application/json",
-            forHTTPHeaderField: "Content-Type"
-        )
-
-        request.httpBody = try JSONSerialization.data(
-            withJSONObject: [
-                "message": "Bind device",
-                "content": try encoder.encode(newData).base64EncodedString(),
-                "sha": sha,
-                "branch": "main"
-            ]
-        )
-
+        var request = URLRequest(url: url)
+        request.httpMethod = "PUT"
+        request.timeoutInterval = 18
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: record)
         let (_, response) = try await URLSession.shared.data(for: request)
+        try validate(response)
+    }
 
+    private func validate(_ response: URLResponse) throws {
         guard let http = response as? HTTPURLResponse else {
-            throw LicenseError(message: "Không kết nối được server")
+            throw LicenseAPIError.invalidResponse("Không nhận được phản hồi HTTP.")
         }
-
-        if http.statusCode == 409 || http.statusCode == 422 {
-            throw LicenseError(
-                message: "Xung đột dữ liệu",
-                isConflict: true
-            )
-        }
-
         guard (200..<300).contains(http.statusCode) else {
-            throw LicenseError(message: "Không thể khoá thiết bị lên server")
+            throw LicenseAPIError.httpStatus(http.statusCode)
         }
     }
 
-    // MARK: - Date helpers
+    private func maintenanceIsEnabled(in records: [[String: Any]]) -> Bool {
+        guard let configuration = records.first(where: {
+            string($0["key"]) == "NOX_SYSTEM_CONFIG"
+        }) else { return false }
+        return (configuration["maintenance"] as? Bool) == true
+    }
 
-    private static let parseFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(identifier: "UTC")
-        formatter.dateFormat = "yyyy-MM-dd"
+    private func expiration(for record: [String: Any]) throws -> Date? {
+        if let rawExpiry = string(record["expiresAt"]), !rawExpiry.isEmpty {
+            guard let expiry = Self.parseDate(rawExpiry) else {
+                throw LicenseAPIError.invalidResponse("Ngày hết hạn của key không hợp lệ.")
+            }
+            return expiry
+        }
+        guard let rawActivation = string(record["activatedAt"]),
+              let rawDuration = record["durationSeconds"],
+              !(rawDuration is NSNull) else { return nil }
+        guard let activatedAt = Self.parseDate(rawActivation) else {
+            throw LicenseAPIError.invalidResponse("Ngày kích hoạt của key không hợp lệ.")
+        }
+        guard let duration = number(rawDuration) else {
+            throw LicenseAPIError.invalidResponse("Thời hạn key không hợp lệ.")
+        }
+        guard duration > 0 else { return nil }
+        return activatedAt.addingTimeInterval(duration)
+    }
+
+    private func string(_ value: Any?) -> String? {
+        guard let value, !(value is NSNull) else { return nil }
+        return value as? String
+    }
+
+    private func number(_ value: Any?) -> TimeInterval? {
+        if let number = value as? NSNumber {
+            return number.doubleValue
+        }
+        if let string = value as? String {
+            return TimeInterval(string)
+        }
+        return nil
+    }
+
+    private static let isoFormatter: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         return formatter
     }()
 
     private static let displayFormatter: DateFormatter = {
         let formatter = DateFormatter()
-        formatter.dateFormat = "dd/MM/yyyy"
+        formatter.locale = Locale(identifier: "vi_VN")
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .none
         return formatter
     }()
 
-    private static func parseDate(_ string: String) -> Date? {
-        if let date = parseFormatter.date(from: string) {
-            return date
+    private static func parseDate(_ value: String) -> Date? {
+        let iso = ISO8601DateFormatter()
+        if let date = iso.date(from: value) { return date }
+        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = iso.date(from: value) { return date }
+        let date = DateFormatter()
+        date.locale = Locale(identifier: "en_US_POSIX")
+        date.timeZone = TimeZone(secondsFromGMT: 0)
+        for format in ["yyyy-MM-dd", "yyyy-MM-dd HH:mm:ss"] {
+            date.dateFormat = format
+            if let parsed = date.date(from: value) { return parsed }
         }
-
-        parseFormatter.dateFormat = "yyyy-M-d"
-
-        defer {
-            parseFormatter.dateFormat = "yyyy-MM-dd"
-        }
-
-        return parseFormatter.date(from: string)
-    }
-
-    /// Hết hạn khi đã qua hết ngày ghi trong file
-    private static func isExpired(_ string: String) -> Bool {
-        guard let date = parseDate(string) else {
-            return false
-        }
-
-        return date.addingTimeInterval(86_400) <= Date()
-    }
-
-    private static func formatted(_ date: Date) -> String {
-        displayFormatter.string(from: date)
+        return nil
     }
 }
 
-// MARK: - Models
+private enum LicenseAPIError: LocalizedError {
+    case httpStatus(Int)
+    case invalidResponse(String)
 
-struct KeyResponse: Codable {
-    let version: Int?
-    let updatedAt: String?
-    let keys: [LicenseKey]
-    let announcement: Announcement?
-}
-
-struct LicenseKey: Codable {
-    let key: String
-    let deviceID: String?
-    let expiresAt: String?
-    let note: String?
-}
-
-struct LicenseError: Error {
-    let message: String
-    var isConflict = false
+    var errorDescription: String? {
+        switch self {
+        case .httpStatus(let code):
+            return "Máy chủ trả về HTTP \(code)."
+        case .invalidResponse(let message):
+            return message
+        }
+    }
 }
 
 struct Announcement: Codable, Identifiable {
-    var id: String {
-        date + title
-    }
-
+    var id: String { date + title }
     let title: String
     let message: String
     let date: String
     let isUrgent: Bool
 }
-
-// MARK: - Keychain
 
 struct Keychain {
     let service: String
@@ -530,40 +370,30 @@ struct Keychain {
 
     func string(_ account: String) -> String? {
         var query = base(account)
-
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
-
         var output: CFTypeRef?
-
-        guard SecItemCopyMatching(
-            query as CFDictionary,
-            &output
-        ) == errSecSuccess,
-        let data = output as? Data else {
-            return nil
-        }
-
+        guard SecItemCopyMatching(query as CFDictionary, &output) == errSecSuccess,
+              let data = output as? Data else { return nil }
         return String(data: data, encoding: .utf8)
     }
 
-    func save(_ value: String, account: String) {
+    @discardableResult
+    func save(_ value: String, account: String) -> Bool {
         let data = Data(value.utf8)
-
         let status = SecItemUpdate(
             base(account) as CFDictionary,
             [kSecValueData as String: data] as CFDictionary
         )
-
-        if status == errSecItemNotFound {
-            var item = base(account)
-
-            item[kSecValueData as String] = data
-            item[kSecAttrAccessible as String] =
-                kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-
-            SecItemAdd(item as CFDictionary, nil)
+        if status == errSecSuccess {
+            return true
         }
+        guard status == errSecItemNotFound else { return false }
+
+        var item = base(account)
+        item[kSecValueData as String] = data
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
     }
 
     func delete(_ account: String) {
@@ -571,25 +401,14 @@ struct Keychain {
     }
 }
 
-// MARK: - Device ID
-
 enum DeviceID {
-    private static let keychain = Keychain(
-        service: "com.minhduc.device"
-    )
-
+    private static let keychain = Keychain(service: "com.phucphan.nox.device")
     private static let account = "device-id"
 
     static var current: String {
-        if let stored = keychain.string(account) {
-            return stored
-        }
-
-        let id = UIDevice.current.identifierForVendor?.uuidString
-            ?? UUID().uuidString
-
+        if let stored = keychain.string(account) { return stored }
+        let id = UIDevice.current.identifierForVendor?.uuidString ?? UUID().uuidString
         keychain.save(id, account: account)
-
         return id
     }
 }

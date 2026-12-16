@@ -71,7 +71,7 @@ struct SettingsView: View {
                         AppLogo()
 
                         VStack(alignment: .leading, spacing: 3) {
-                            Text("MinhDuc & HoangAnh")
+                            Text("NOX ERIK · Phuc Phan")
                                 .font(.headline)
                         }
                     }
@@ -243,7 +243,7 @@ struct SettingsView: View {
                 }
             }
             .tint(AppTheme.accent)
-            .navigationTitle("MinhDuc & HoangAnh")
+            .navigationTitle("NOX ERIK")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {

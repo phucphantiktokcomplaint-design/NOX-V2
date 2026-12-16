@@ -1,263 +1,262 @@
- import SwiftUI
+import SwiftUI
 import UIKit
 
-// ═══════════════════════════════════════════════════════════════
-// MARK: - MAIN TAB VIEW (3 tabs: HOME / PATCH / ADMIN)
-// ═══════════════════════════════════════════════════════════════
-
 struct MainTabView: View {
-    @EnvironmentObject private var appState: AppState
     @EnvironmentObject private var licenseManager: LicenseManager
     @State private var selectedTab: MainTab = .home
-    @State private var showExistingTools = false
     @StateObject private var scanCoordinator = ScanCoordinator()
 
     var body: some View {
-        ZStack(alignment: .top) { // ⚡ Đổi thành .top để Banner trượt từ trên xuống
-            AnimatedHyperBackdrop()
-                .ignoresSafeArea()
-
-            ParticleField()
-                .ignoresSafeArea()
-
+        ZStack(alignment: .top) {
+            NOXBackgroundView()
             VStack(spacing: 0) {
                 appHeader
-
                 Group {
                     switch selectedTab {
                     case .home:
-                        HomeTabView(onOpenExistingTools: { showExistingTools = true })
+                        HomeTabView()
                     case .patch:
                         PatchTabView()
                     case .admin:
                         AdminTabView()
+                    case .info:
+                        InfoTabView()
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .environmentObject(scanCoordinator)
-
                 tabBar
             }
-            
-            // ⚡ BANNER THÔNG BÁO TỪ XA
-            if let ann = licenseManager.announcement {
-                AnnouncementBanner(announcement: ann)
-                    .padding(.top, 50) // Đẩy xuống dưới Header
-                    .zIndex(100)       // Luôn nổi lên trên cùng
+            if let announcement = licenseManager.announcement {
+                AnnouncementBanner(announcement: announcement)
+                    .padding(.top, 62)
+                    .zIndex(2)
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
-        .preferredColorScheme(.dark)
-        .animation(.easeInOut, value: licenseManager.announcement != nil)
-        .sheet(isPresented: $showExistingTools) {
-            LegacyContentView()
-        }
+        .preferredColorScheme(.light)
+        .animation(.easeInOut(duration: 0.22), value: selectedTab)
+        .animation(.easeInOut(duration: 0.25), value: licenseManager.announcement != nil)
     }
 
     private var appHeader: some View {
-        HStack(spacing: 14) {
-            ZStack {
-                Circle()
-                    .fill(ProTheme.goldGradient)
-                    .frame(width: 44, height: 44)
-                    .blur(radius: 10)
-                    .opacity(0.6)
-
-                Circle()
-                    .stroke(ProTheme.goldGradient, lineWidth: 1.5)
-                    .frame(width: 40, height: 40)
-
-                Circle()
-                    .fill(Color.black)
-                    .frame(width: 36, height: 36)
-
-                Image(systemName: "crown.fill")
-                    .font(.system(size: 16, weight: .black))
-                    .foregroundStyle(ProTheme.goldGradient)
-                    .offset(y: -2)
-
-                Image(systemName: "bolt.fill")
-                    .font(.system(size: 9, weight: .black))
-                    .foregroundStyle(ProTheme.primaryGradient)
-                    .offset(y: 7)
+        HStack(spacing: 12) {
+            if selectedTab != .info {
+                AppLogo(size: 42)
             }
-
             VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Image("NOXLogo")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 22, height: 22)
-                        .clipShape(Circle())
-                    Text("NOX V2")
-                        .font(.system(size: 16, weight: .black, design: .rounded))
-                        .tracking(1.5)
-                        .foregroundStyle(ProTheme.titleGradient)
-
-                    Text("PRO")
-                        .font(.system(size: 7, weight: .black, design: .rounded))
-                        .tracking(0.8)
-                        .foregroundStyle(.black)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 2)
-                        .background(Capsule().fill(ProTheme.goldGradient))
-                }
-
+                Text(selectedTab == .info ? "INFO" : "NOX ERIK")
+                    .font(.system(size: 17, weight: .black, design: .rounded))
+                    .tracking(2.2)
+                    .foregroundStyle(Color.primary)
                 Text(selectedTab.subtitle)
-                    .font(.system(size: 8, weight: .black, design: .rounded))
-                    .tracking(1.2)
-                    .foregroundStyle(ProTheme.primaryGradient)
+                    .font(.system(size: 9, weight: .semibold, design: .rounded))
+                    .tracking(1.3)
+                    .foregroundStyle(.secondary)
             }
-
             Spacer()
-
-            NotificationBellButton()
+            Circle()
+                .fill(licenseManager.isActive ? Color.green : Color.orange)
+                .frame(width: 8, height: 8)
+                .accessibilityLabel(licenseManager.isActive ? "Online" : "Verifying")
         }
-        .padding(.horizontal, 18)
+        .padding(.horizontal, 20)
         .padding(.top, 8)
         .padding(.bottom, 12)
     }
 
     private var tabBar: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: 2) {
             ForEach(MainTab.allCases) { tab in
                 Button {
-                    withAnimation(.easeInOut(duration: 0.2)) {
+                    withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
                         selectedTab = tab
                     }
                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
                 } label: {
                     VStack(spacing: 5) {
-                        ZStack {
-                            if selectedTab == tab {
-                                Circle()
-                                    .fill(ProTheme.gold.opacity(0.15))
-                                    .frame(width: 38, height: 38)
-                                    .blur(radius: 8)
-
-                                Circle()
-                                    .fill(ProTheme.gold.opacity(0.2))
-                                    .frame(width: 32, height: 32)
-                            }
-
-                            Image(systemName: selectedTab == tab ? tab.iconFilled : tab.icon)
-                                .font(.system(size: 18, weight: .semibold))
-                                .foregroundStyle(selectedTab == tab ? ProTheme.gold : .white.opacity(0.5))
-                        }
-
+                        Image(systemName: selectedTab == tab ? tab.iconFilled : tab.icon)
+                            .font(.system(size: 17, weight: .semibold))
                         Text(tab.title)
-                            .font(.system(size: 9, weight: .black, design: .rounded))
-                            .tracking(1)
-                            .foregroundStyle(selectedTab == tab ? ProTheme.gold : .white.opacity(0.45))
+                            .font(.system(size: 8, weight: .bold, design: .rounded))
+                            .tracking(0.8)
                     }
+                    .foregroundStyle(selectedTab == tab ? AppTheme.accent : Color.secondary)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 64)
+                    .frame(height: 54)
+                    .background {
+                        if selectedTab == tab {
+                            Capsule().fill(AppTheme.accent.opacity(0.10))
+                                .padding(.horizontal, 4)
+                        }
+                    }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(selectedTab == tab ? .isSelected : [])
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.bottom, 4)
-        .background(
-            Color.black.opacity(0.75)
-                .overlay(alignment: .top) {
-                    Rectangle()
-                        .fill(ProTheme.gold.opacity(0.3))
-                        .frame(height: 1)
-                }
-        )
+        .padding(6)
+        .background(.regularMaterial, in: Capsule())
+        .overlay(Capsule().stroke(.white.opacity(0.9), lineWidth: 1))
+        .shadow(color: .black.opacity(0.09), radius: 16, y: 7)
+        .padding(.horizontal, 22)
+        .padding(.top, 6)
+        .padding(.bottom, 8)
     }
 }
 
 enum MainTab: String, CaseIterable, Identifiable {
-    case home, patch, admin
+    case home, patch, admin, info
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .home:  return "HOME"
+        case .home: return "HOME"
         case .patch: return "PATCH"
         case .admin: return "ADMIN"
+        case .info: return "INFO"
         }
     }
 
     var subtitle: String {
         switch self {
-        case .home:  return "DASHBOARD"
-        case .patch: return "PATCH CONTROL"
-        case .admin: return "ADMIN PANEL"
+        case .home: return "HOME"
+        case .patch: return "PATCH"
+        case .admin: return "DASHBOARD"
+        case .info: return "APPLICATION INFORMATION"
         }
     }
 
     var icon: String {
         switch self {
-        case .home:  return "house"
-        case .patch: return "bolt"
-        case .admin: return "person.crop.circle"
+        case .home: return "house"
+        case .patch: return "square.grid.2x2"
+        case .admin: return "slider.horizontal.3"
+        case .info: return "info.circle"
         }
     }
 
     var iconFilled: String {
         switch self {
-        case .home:  return "house.fill"
-        case .patch: return "bolt.fill"
-        case .admin: return "person.crop.circle.fill"
+        case .home: return "house.fill"
+        case .patch: return "square.grid.2x2.fill"
+        case .admin: return "slider.horizontal.3"
+        case .info: return "info.circle.fill"
         }
     }
 }
 
-// ═══════════════════════════════════════════════════════════════
-// MARK: - ANNOUNCEMENT BANNER (GIAO DIỆN THÔNG BÁO)
-// ═══════════════════════════════════════════════════════════════
+private struct InfoTabView: View {
+    @StateObject private var musicPlayer = InfoMusicPlayer.shared
+
+    var body: some View {
+        ScrollView(showsIndicators: false) {
+            VStack(spacing: 18) {
+                infoCard(icon: "number", title: "PHIÊN BẢN", detail: "2.1/0")
+                infoCard(icon: "checkmark.shield", title: "TRẠNG THÁI", detail: "Đã Xác Minh Key Thành Công")
+                musicCard
+                Text("© \(Calendar.current.component(.year, from: Date()))")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 4)
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 28)
+            .padding(.bottom, 24)
+            .frame(maxWidth: 520)
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    private var musicCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 13) {
+                Image(systemName: "music.note")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(AppTheme.accent)
+                    .frame(width: 38, height: 38)
+                    .background(AppTheme.accent.opacity(0.09), in: RoundedRectangle(cornerRadius: 12))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Bật nhạc")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Color.primary)
+                    Text("Phát nhac.mp4")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Toggle("Bật nhạc", isOn: Binding(
+                    get: { musicPlayer.isPlaying },
+                    set: { musicPlayer.setEnabled($0) }
+                ))
+                .labelsHidden()
+                .tint(AppTheme.accent)
+            }
+
+            if let message = musicPlayer.message {
+                Text(message)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityAddTraits(.updatesFrequently)
+            }
+        }
+        .padding(15)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18).stroke(.white.opacity(0.9), lineWidth: 1))
+    }
+
+    private func infoCard(icon: String, title: String, detail: String) -> some View {
+        HStack(spacing: 13) {
+            Image(systemName: icon)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(AppTheme.accent)
+                .frame(width: 38, height: 38)
+                .background(AppTheme.accent.opacity(0.09), in: RoundedRectangle(cornerRadius: 12))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                    .tracking(0.7)
+                    .foregroundStyle(.secondary)
+                Text(detail)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(Color.primary)
+            }
+            Spacer()
+        }
+        .padding(15)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18).stroke(.white.opacity(0.9), lineWidth: 1))
+    }
+}
 
 struct AnnouncementBanner: View {
     let announcement: Announcement
     @State private var isDismissed = false
-    
+
     var body: some View {
         if !isDismissed {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Image(systemName: "bell.badge.fill")
-                        .foregroundStyle(announcement.isUrgent ? .red : ProTheme.gold)
-                    
-                    Text(announcement.title)
-                        .font(.system(size: 12, weight: .black, design: .rounded))
-                        .foregroundStyle(.white)
-                    
-                    Spacer()
-                    
-                    Button {
-                        withAnimation { isDismissed = true }
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 16))
-                            .foregroundStyle(.white.opacity(0.4))
-                    }
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: announcement.isUrgent ? "exclamationmark.triangle.fill" : "bell.badge.fill")
+                    .foregroundStyle(announcement.isUrgent ? Color.orange : AppTheme.accent)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(announcement.title).font(.system(size: 13, weight: .bold))
+                    Text(announcement.message).font(.system(size: 12)).foregroundStyle(.secondary)
+                    Text(announcement.date).font(.system(size: 10)).foregroundStyle(.tertiary)
                 }
-                
-                Text(announcement.message)
-                    .font(.system(size: 11, weight: .medium, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.85))
-                    .fixedSize(horizontal: false, vertical: true)
-                
-                Text(announcement.date)
-                    .font(.system(size: 9, weight: .semibold, design: .rounded))
-                    .foregroundStyle(ProTheme.gold.opacity(0.8))
-                    .frame(maxWidth: .infinity, alignment: .trailing)
+                Spacer(minLength: 4)
+                Button {
+                    withAnimation { isDismissed = true }
+                } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary)
+                }
+                .buttonStyle(.plain)
             }
             .padding(14)
-            .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(Color.black.opacity(0.88))
-                    .shadow(color: .black.opacity(0.6), radius: 10, y: 5)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(announcement.isUrgent ? Color.red.opacity(0.6) : ProTheme.gold.opacity(0.4), lineWidth: 1.2)
-            )
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 18).stroke(.white.opacity(0.9), lineWidth: 1))
             .padding(.horizontal, 18)
         }
     }

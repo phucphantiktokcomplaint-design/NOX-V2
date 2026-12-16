@@ -1,5 +1,5 @@
 
-name: Build MINHDUC&HOANGANH IPA
+name: Build NOX unsigned IPA
 
 on:
   workflow_dispatch:
@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15-intel
+    runs-on: macos-15
 
     steps:
       - name: Checkout
@@ -20,24 +20,21 @@ jobs:
       - name: Locate Xcode project
         id: locate
         run: |
-          PROJECT=$(find source -maxdepth 5 -name '*.xcodeproj' -print -quit 2>/dev/null || true)
-
-          if [ -z "$PROJECT" ]; then
-            PROJECT=$(find . -maxdepth 5 -name '*.xcodeproj' -print -quit)
-          fi
-
-          if [ -z "$PROJECT" ]; then
-            echo "No Xcode project found"
-            exit 1
-          fi
-
+          PROJECT="source/ThreeOneOSSix.xcodeproj"
+          SCHEME_FILE="$PROJECT/xcshareddata/xcschemes/NOX.xcscheme"
+          test -d "$PROJECT" || { echo "Xcode project not found: $PROJECT"; exit 1; }
+          test -f "$SCHEME_FILE" || { echo "Shared NOX scheme not found: $SCHEME_FILE"; exit 1; }
           echo "project=$PROJECT" >> "$GITHUB_OUTPUT"
+
+      - name: Verify NOX scheme
+        run: |
+          xcodebuild -list -project "${{ steps.locate.outputs.project }}"
 
       - name: Build IPA
         run: |
           xcodebuild \
             -project "${{ steps.locate.outputs.project }}" \
-            -scheme 3106 \
+            -scheme NOX \
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath "$RUNNER_TEMP/DerivedData" \
@@ -48,17 +45,17 @@ jobs:
 
       - name: Package IPA
         run: |
-          APP="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/3106.app"
+          APP="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/nox.app"
           test -d "$APP"
 
           mkdir -p Payload
           cp -R "$APP" Payload/
 
-          zip -qry "MINHDUC&HOANGANH.ipa" Payload
+          zip -qry "NOX-unsigned.ipa" Payload
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: MINHDUC&HOANGANH
-          path: MINHDUC&HOANGANH.ipa
+          name: NOX-unsigned
+          path: NOX-unsigned.ipa
           if-no-files-found: error
